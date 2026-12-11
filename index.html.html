@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>批次圖片縮檔工具</title>
+<style>
+:root{color-scheme:light;--ink:#20242b;--muted:#667085;--line:#e5e8ee;--brand:#6258e8;--wash:#f6f7fb;--green:#16845b;--red:#bd3e3e}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}.wrap{max-width:880px;margin:42px auto;padding:0 20px}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 10px 35px #20242b0b}h1{font-size:26px;margin:0 0 5px;letter-spacing:-.4px}.sub{margin:0;color:var(--muted)}.drop{margin:24px 0 18px;border:2px dashed #cfd3df;border-radius:14px;padding:28px 16px;text-align:center;background:#fcfcfe;transition:.15s}.drop.over{border-color:var(--brand);background:#f4f3ff}.drop strong{display:block;font-size:16px}.drop p{color:var(--muted);margin:4px 0 13px}.btn,input,select{font:inherit}.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:650;cursor:pointer;transition:.15s}.btn:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--brand);color:#fff}.primary:hover:not(:disabled){background:#5147d3}.secondary{background:#f0f1f6;color:#303541}.row{display:flex;gap:14px;flex-wrap:wrap;align-items:end}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:13px;color:#555d6d;font-weight:600}.field input,.field select{height:40px;border:1px solid #d9dde6;border-radius:9px;padding:0 10px;background:white;color:var(--ink)}.field input{width:135px}.field select{min-width:150px}.note{color:var(--muted);font-size:13px;margin:12px 0 0}.actions{margin:21px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.status{font-size:13px;color:var(--muted)}.list{border-top:1px solid var(--line);margin-top:16px}.item{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:13px 2px;border-bottom:1px solid var(--line);align-items:center}.name{font-weight:600;overflow-wrap:anywhere}.meta{font-size:13px;color:var(--muted)}.result{font-size:13px;text-align:right}.ok{color:var(--green)}.bad{color:var(--red)}.empty{padding:18px 2px;color:var(--muted);font-size:14px}.foot{margin:15px 0 0;color:var(--muted);font-size:12px}@media(max-width:560px){.wrap{margin:20px auto;padding:0 12px}.card{padding:20px 16px}.row{gap:11px}.field input{width:120px}.item{grid-template-columns:1fr}.result{text-align:left}}
+</style>
+</head>
+<body>
+<main class="wrap"><section class="card">
+<h1>批次圖片縮檔</h1><p class="sub">在你的瀏覽器本機處理圖片，輸出每張都不超過 500 KB，再打包一次下載。</p>
+<div class="drop" id="drop"><strong>拖曳圖片到這裡</strong><p>支援常見圖片格式，可一次選取多張</p><button class="btn secondary" id="pick" type="button">選擇圖片</button><input id="files" type="file" accept="image/*" multiple hidden></div>
+<div class="row">
+<div class="field"><label for="width">最長邊上限（px）</label><input id="width" type="number" min="100" max="12000" value="1920"></div>
+<div class="field"><label for="format">輸出格式</label><select id="format"><option value="image/webp">WebP（檔案較小）</option><option value="image/jpeg">JPEG</option></select></div>
+</div>
+<p class="note">會保留長寬比例，並自動調整畫質與尺寸直到低於 500 KB。原始圖片不會上傳。</p>
+<div class="actions"><button class="btn primary" id="run" disabled>開始批次縮圖</button><button class="btn secondary" id="download" disabled>一鍵下載全部（ZIP）</button><span class="status" id="status">尚未選擇圖片</span></div>
+<div class="list" id="list"><div class="empty">處理完成後會在這裡顯示每張圖片的結果。</div></div>
+<p class="foot">下載會產生一個 ZIP 檔，解壓後即可取得所有圖片。檔案大小上限為 500 KB（512,000 bytes）。</p>
+</section></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), filesInput=$('files'), drop=$('drop'), run=$('run'), download=$('download'), list=$('list'), status=$('status');
+let selected=[], outputs=[];
+const fmt=n=>n<1024?`${n} B`:`${(n/1024).toFixed(1)} KB`;
+const safeName=s=>s.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/\.[^.]+$/,'').trim()||'image';
+function addFiles(fileList){selected=[...selected,...[...fileList].filter(f=>f.type.startsWith('image/'))];outputs=[];download.disabled=true;run.disabled=!selected.length;status.textContent=`已選擇 ${selected.length} 張圖片`;renderSelected();}
+function renderSelected(){list.innerHTML='';if(!selected.length){list.innerHTML='<div class="empty">處理完成後會在這裡顯示每張圖片的結果。</div>';return}selected.forEach(f=>{const el=document.createElement('div');el.className='item';el.innerHTML=`<div><div class="name"></div><div class="meta"></div></div><div class="result"></div>`;el.querySelector('.name').textContent=f.name;el.querySelector('.meta').textContent=`原始大小 ${fmt(f.size)}`;el.querySelector('.result').textContent='等待處理';list.append(el);});}
+$('pick').onclick=()=>filesInput.click();filesInput.onchange=e=>{addFiles(e.target.files);filesInput.value='';};
+for(const ev of ['dragenter','dragover'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')});for(const ev of ['dragleave','drop'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')});drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+function canvasBlob(canvas,type,q){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('瀏覽器無法轉換此圖片')),type,q));}
+async function processFile(file,maxSide,type){let bitmap;try{bitmap=await createImageBitmap(file)}catch{return {error:'無法讀取圖片'}}try{let scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));for(let round=0;round<24;round++){const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{alpha:type!=='image/jpeg'});if(type==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h)}ctx.drawImage(bitmap,0,0,w,h);for(const q of [.9,.82,.74,.66,.58,.5,.42,.34]){const blob=await canvasBlob(canvas,type,q);if(blob.size<=512000)return {blob,width:w,height:h,quality:q}}scale*=.82;}return {error:'無法壓到 500 KB 以下'};}finally{bitmap.close()}}
+run.onclick=async()=>{if(!selected.length)return;run.disabled=true;download.disabled=true;outputs=[];const rows=[...list.children],maxSide=Math.max(100,Math.min(12000,Number($('width').value)||1920)),type=$('format').value,ext=type==='image/webp'?'webp':'jpg';for(let i=0;i<selected.length;i++){const f=selected[i],res=rows[i].querySelector('.result');res.textContent='處理中…';status.textContent=`正在處理 ${i+1}/${selected.length}`;try{const out=await processFile(f,maxSide,type);if(out.error){res.textContent=out.error;res.className='result bad';continue}let name=`${safeName(f.name)}.${ext}`;if(outputs.some(x=>x.name===name))name=`${safeName(f.name)}_${i+1}.${ext}`;outputs.push({name,blob:out.blob});res.textContent=`${fmt(out.blob.size)} · ${out.width}×${out.height}`;res.className='result ok';}catch(e){res.textContent='處理失敗';res.className='result bad'}}status.textContent=`完成 ${outputs.length}/${selected.length} 張`;download.disabled=!outputs.length;run.disabled=false;};
+// Minimal ZIP writer using STORE mode; all image bytes stay local in this page.
+const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0}
+function u16(v){return[v&255,(v>>>8)&255]}function u32(v){return[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]}
+async function makeZip(items){const enc=new TextEncoder(),locals=[],centrals=[];let offset=0;const now=new Date(),time=((now.getHours()<<11)|(now.getMinutes()<<5)|(Math.floor(now.getSeconds()/2))),date=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate());for(const it of items){const name=enc.encode(it.name),data=new Uint8Array(await it.blob.arrayBuffer()),crc=crc32(data);const lh=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x800),...u16(0),...u16(time),...u16(date),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...name]);locals.push(lh,data);const ch=new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(time),...u16(date),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...name]);centrals.push(ch);offset+=lh.length+data.length}const centralSize=centrals.reduce((n,b)=>n+b.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(items.length),...u16(items.length),...u32(centralSize),...u32(offset),...u16(0)]);return new Blob([...locals,...centrals,end],{type:'application/zip'})}
+download.onclick=async()=>{download.disabled=true;status.textContent='正在打包 ZIP…';try{const blob=await makeZip(outputs),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='resized_images.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=`已下載 ${outputs.length} 張圖片`}catch{status.textContent='ZIP 打包失敗，請重試'}download.disabled=false;};
+})();
+</script>
+</body>
+</html>
